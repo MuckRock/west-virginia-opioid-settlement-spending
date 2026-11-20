@@ -10,6 +10,7 @@ format:
     code-tools: true
     theme: cosmo
     toc: true
+    embed-resources: true
 ---
 
 
