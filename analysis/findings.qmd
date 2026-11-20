@@ -1,0 +1,467 @@
+---
+title: "Findings and data bulletproofing"
+author: "Dillon Bergin"
+date: "11/19/2026"
+execute:
+  output: false
+  echo: false
+format:
+  html:
+    code-tools: true
+    theme: cosmo
+    toc: true
+---
+
+
+```{r}
+library(tidyverse)
+library(janitor)
+library(here)
+library(scales)
+library(DT)
+```
+
+
+```{r}
+# Data that was reviewed manually for spending categories and cleaned of duplicates in ELT
+df <- read_csv(here("data", "processed", "analysis_df.csv"))
+
+```
+
+## Finding 1: Local governments have reported spending $18 million of the $240 they are alloted in the settlement agreement  
+### Sentences
+- "Of the $980 million in settlement funds awarded to West Virginia in the landmark agreement, 24.5% of settlement funds will go directly to local governments, while 72.5% of the funds are in the hands of WVFF to allocate and 3% will go to the Attorney General. This means that WVFF will receive $710 million, while local governments will receive $240 million.""
+- "The local government’s portion is smaller, but the funds give elected officials the opportunity to decide how millions of dollars can be spent on their communities — with little guidance or oversight. So far, the reports show that local governments are using that opportunity to spend big on paying off jail debts and buying equipment for sheriff’s offices and police departments."
+
+### Notes
+- [The most recent state government number I could find](https://ago.wv.gov/article/mccuskey-helps-secure-74-billion-purdue-pharma-and-sackler-family-fueling-opioid-crisis) is from the AG's office and places the total under the First Foundation MOU at 1 billion
+
+### Data
+```{r}
+#| echo: true
+local_share <- .245
+foundation_share <- .725
+ag_share <- .03
+total_funds <- 1000000000 
+
+local_total <- local_share * total_funds
+foundation_total <- foundation_share * total_funds
+```
+
+```{r}
+#| output: asis
+cat(glue::glue("Local total: {scales::dollar(local_total)}"), "\n\n")
+cat(glue::glue("Foundation total: {scales::dollar(foundation_total)}"), "\n\n")
+```
+
+::: {.callout-warning}
+## Error found that needs fix
+The numbers here are larger than in the draft right now, because I had used $980 million as the total sum. I need to email the AG to confirm that the current total is closer to $1 billion and update the drafts accordingly. 
+:::
+
+## Finding 2: Local governments are spending a lot on sheriff and police departments
+### Sentences
+- "Local governments in West Virginia are spending big on equipment for police departments and sheriff’s offices."
+- "Similar to the first, this report shows that local governments are spending big on paying off jail debts and buying equipment for sheriff’s offices and police departments."
+- "Wheeling isn’t alone in its decision to spend thousands of dollars in first installments of opioid funds on equipment for its police department."
+- "The result of the decision is clear in the data: local governments are following the core strategy and spending the funds on law enforcement."
+
+```{r}
+# Group by general category
+by_category <- df |> 
+    group_by(manual_gen_category) |> 
+    summarize(total_amount = round(sum(amount),2))
+
+entity_police_so <- df |> 
+    filter(manual_gen_category == "Police/Sheriff") |> 
+    group_by(entity_nm) |> 
+    summarize(total_amount = round(sum(amount),2))
+```
+### Data 
+```{r}
+#| echo: true
+# Total number of governments who reported spending 
+entities <- n_distinct(df$entity_nm) 
+
+# Total amount spent
+total_spent <- sum(by_category$total_amount)
+```
+```{r}
+#| output: asis
+cat(glue::glue("Total number of local governments who reported spending in two reports: {entities}"), "\n\n")
+cat(glue::glue("Total amount of dollars reported spent in two reports: {scales::dollar(total_spent)}"), "\n\n")
+```
+
+### Amount spent by category
+```{r}
+#| output: true
+datatable(by_category, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+### Dataframe of spending on police and sheriff departments by government
+
+```{r}
+#| output: true
+datatable(entity_police_so, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+```{r}
+entity_police_so <- df |> 
+    filter(manual_gen_category == "Police/Sheriff") |> 
+    group_by(entity_nm) |> 
+    summarize(total_amount = round(sum(amount),2))
+
+num_entities_pd_so <- n_distinct(entity_police_so$entity_nm) 
+
+entity_police_so_thousands <- df |> 
+    filter(manual_gen_category == "Police/Sheriff") |> 
+    group_by(entity_nm) |> 
+    summarize(total_amount = round(sum(amount),2)) |> 
+    filter(total_amount > 50000)
+
+num_entities_pd_so_thousands <- n_distinct(entity_police_so_thousands$entity_nm) 
+```
+
+### Number of local governments that spent funds on police and sheriff departments
+```{r}
+#| output: asis
+cat(glue::glue("Total number of local governments who spent on police departments or sheriff: {num_entities_pd_so} of {entities}"), "\n\n")
+cat(glue::glue("Total number of local governments who spent more than $5,000 on police departments or sheriff: {num_entities_pd_so_thousands} of {num_entities_pd_so}"), "\n\n")
+```
+
+## Finding 3: Local governments are spending more on police departments and sheriff's offices than on treatment, prevention and recovery 
+### Sentences
+- "Local governments in West Virginia have spent twice as much on jail bills and equipment for police departments and sheriff’s offices than on treatment, recovery and prevention initiatives combined, MuckRock and 100 Days in Appalachia’s review of more than 500 individual spending items in WVFF’s first two annual reports, found."
+- "Across West Virginia, more money is going to police and sheriff’s departments for equipment than to treatment, recovery or prevention programs listed in the settlement agreement’s core priorities."
+
+
+### Data 
+
+### Amount spent by category
+```{r}
+#| output: true
+datatable(by_category, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+```{r}
+jail_bills_so_pd_total <- df |>
+  filter(manual_gen_category %in% c("Jail Bill", "Police/Sheriff")) |>
+  summarize(total = round(sum(amount),2)) |>
+  pull(total)
+
+so_pd_total <- df |>
+  filter(manual_gen_category == "Police/Sheriff") |>
+  summarize(total = round(sum(amount),2)) |>
+  pull(total)
+
+treatment_prevention_recovery_total <- df |>
+  filter(manual_gen_category %in% c("Treatment and recovery", "Prevention"))|>
+  summarize(total = round(sum(amount),2)) |>
+  pull(total)
+
+
+```
+
+### Amount spent on categories combined 
+```{r}
+#| output: asis
+ratio <- jail_bills_so_pd_total / treatment_prevention_recovery_total
+
+cat(glue::glue("The total spent on treatment, recovery and prevention combined is {scales::dollar(treatment_prevention_recovery_total)}."), "\n\n")
+
+cat(glue::glue("The amount spent on jails and police departments and sheriff offices combined is {scales::dollar(jail_bills_so_pd_total)}."), "\n\n")
+
+cat(glue::glue("Local governments spent {round(ratio, 1)} times as much on jail bills and police and sheriff departments combined as on treatment, recovery and prevention."), "\n\n")
+
+cat(glue::glue("The total spent on treatment, recovery and prevention combined is {scales::dollar(treatment_prevention_recovery_total)}, while the total spent on police and sheriff departments alone (not including jail bills) is {scales::dollar(so_pd_total)}."), "\n\n")
+```
+
+
+::: {.callout-warning}
+## Error found that needs fix
+I wrote that jail bills and police/sheriff spending was twice as much, but that's not right. It's only 1.3 times as much. The better phrase would be "even if you add spending on treatment, recovery and prevent together, more money was still spent on police department and sheriff's offices" or something like that. 
+
+Money "police and sheriff’s departments for equipment" should also be updated to remove equipment. This way we don't have to justify what of we do or don't include as "equipment" because technology includes software and radios, which makes the "equipment" definition difficult.
+:::
+
+## Finding 4: The money going to sheriff and police departments is for equipment, like squad cars and technology
+### Sentences
+- "More than a third of the first $18 million dollars of opioid settlement spending went to police departments and sheriff’s offices. Most of the money going to these agencies is for equipment: squad cars, radios, canines, surveillance technology and even a shooting range. $2.5 million has gone to buying new squad cars, trucks or all-terrain vehicles, or servicing and outfitting fleets."
+
+### Notes
+- Many spending items combined different types of spending together, like radios and cars or was too vague to say that it went to a specific item. So to be conservative, we only counted funds that went clearly to one of these categories and only that category. However, that means we have a large "combined" category. 
+
+### Data
+```{r}
+# Breakdown of sheriff offices and police spending
+
+so_pd_by_sub_category <- df |> 
+    filter(manual_gen_category == "Police/Sheriff") |> 
+    group_by(manual_so_pd_category) |> 
+    summarize(total_amount = round(sum(amount), 2))
+
+```
+
+### Amount spent by category
+```{r}
+#| output: true
+datatable(so_pd_by_sub_category, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+### Portion of total spending that went to police and sheriffs 
+```{r}
+#| output: asis
+portion_so_pd <- so_pd_total / total_spent
+
+cat(glue::glue("Of the {scales::dollar(total_spent)} spent in total, {scales::dollar(so_pd_total)} has gone to sheriff offices and police departments. That's {scales::percent(portion_so_pd, accuracy = 0.1)} of all reported spending."), "\n\n")
+
+```
+
+::: {.callout-warning}
+## Error found that needs fix
+I wrote "Most of the money going to these agencies is for equipment", but that is hard to define with our technology category including software and our "combined" category including vague spending descriptions. I think we can change this to "millions of dollars is for equipment", which is more straightforward. 
+:::
+
+## Finding 5: Findings specific to individual municipalities or topics
+### Leadership planning and coordination
+### Sentence
+- "In MuckRock and 100 Days in Appalachia’s analysis of the data, reporters identified local governments that reported items to WVFF as “Leadership, Planning and Coordination” spending to describe paying a contractor for building a shooting range, paying officers for overtime and training a police canine. These items were not labeled “Law Enforcement” spending in the reports."
+- 
+### Data
+```{r}
+leadership_df <- df |> 
+    select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category) |> 
+    filter(cat_desc == "Leadership, Planning, and Coordination" & manual_gen_category == "Police/Sheriff")
+```
+
+```{r}
+#| output: true
+datatable(leadership_df, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+### Wheeling
+
+#### Sentence 
+- "That year, Wheeling City Council approved a $150,000 proposal from the city’s police department to spend opioid dollars on one four-wheeled all-terrain vehicle, a covert camera system, a device for testing narcotics, a new police canine and other equipment." 
+
+### Data
+```{r}
+wheeling <- df |> 
+    filter(entity_nm == "City of Wheeling") |> 
+    select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category)
+```
+
+```{r}
+#| output: true
+datatable(wheeling, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+
+### Mercer county
+#### Sentence 
+- "One item that was missing from the reports: Mercer County spent over $100,000 on building a new office for the sheriff’s department."
+
+::: {.callout-warning}
+## Check against interview 
+All I have in the reports from Mercer County is spending from Bluefield and Princeton, not the Mercer County Comission. I have more notes on this in my conversation with county comissioner Greg Puckett. 
+
+:::
+
+### Data
+```{r}
+mercer_county <- df |> 
+    filter(county_name == "Mercer") |> 
+    select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category)
+```
+
+```{r}
+#| output: true
+datatable(mercer_county, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+
+### City of Princeton 
+#### Sentence 
+- "...reported the state’s single largest spending item on a police department or sheriff’s office — totaling over $350,000 — but described it only as “To provide restitution to the City for past expenditures on opioid abatement and needs of law enforcement.”"
+- "In 2024, the city also spent $95,000 on two new police cruisers and maintenance of its existing fleet. In 2025, the city spent $100,000 on two more cruisers and $24,000 on a pick up truck for the police. The only other disbursement that the city reported was $14,000 to a school drug prevention program."
+
+
+### Data
+```{r}
+princeton <- df |> 
+    filter(entity_nm == "City of Princeton") |> 
+    select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category)
+
+so_pd_spending <- df |>
+  filter(manual_gen_category == "Police/Sheriff") |> 
+  select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category)
+
+```
+### Princeton's spending is biggest ticket item on police and sheriffs
+```{r}
+#| output: true
+datatable(so_pd_spending, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+
+
+
+### The rest of Princeton's spending 
+```{r}
+#| output: true
+datatable(princeton, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+### City of Charles Town
+
+#### Sentence 
+- "Only one local government in West Virginia has chosen to fund a similar program where police and peer support specialists respond together to overdoses was funded by local governments in West Virginia."
+
+#### Notes 
+- Searching through the data here by terms "peer, social worker and crisis response" and from my review before, only one town funded a social worker or peer for the police department
+
+### Data
+```{r}
+
+co_response <- df |> 
+  filter(if_any(where(is.character), ~ str_detect(.x, regex("peer|social worker|crisis response", ignore_case = TRUE)))) |> 
+  select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category)
+```
+
+```{r}
+#| output: true
+datatable(co_response, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
+
+::: {.callout-warning}
+## Note from Ashton
+Name Charles Town in the story  
+:::

@@ -1,0 +1,111 @@
+---
+title: "Checking data for quality and accuracy"
+author: "Dillon Bergin"
+date: "9/9/2026"
+format: 
+  html:
+    fig-width: 8
+    fig-height: 4
+    code-fold: true
+---
+
+```{r}
+library(tidyverse)
+library(janitor)
+library(here)
+```
+
+```{r}
+df <- read_csv(here("data", "raw", "wvff_spending_report.csv"))
+```
+
+## External check 
+- Let's check that the total amount of all spending items here matches the amount reported by West Virginia First Foundation in their written report, and see how that compares [Caity Coyne's recent reporting](https://westvirginiawatch.com/2026/09/15/wv-local-govs-spent-most-opioid-settlement-funds-on-police-jail-bills-ems-in-fiscal-year-2024-2025/)
+- It's important to note that on their dashboard, WVFF writes "The data on this page was submitted directly by local governments and reflect their self-reported use of settlement funds. The West Virginia First Foundation does not verify, validate, or audit individual submissions and is not authorized to direct how funds are spent by local government entities."
+### What the external numbers say 
+- According [to 2025 WVFF report](https://wvfirst.org/wp-content/uploads/2025/09/2025-Annual-QSF-Expenditure-Report_FINAL-JULY152025.pdf), "$73.5 million was distributed directly to Local Governments from the QSF in December 2023 (reported here). An additional $24.5 million was disbursed in January 2025, which will be reported no later than April 30, 2026."
+- According [to 2026](https://wvfirst.org/wp-content/uploads/2026/07/2026-LG-Expenditure-Report-1-1.pdf), "During the time period covered by this report, $36,750,000 was disbursed to local government entities from the Qualified Settlement Fund."
+- According to [one view on the WVFF dashboard](https://app.fabric.microsoft.com/view?r=eyJrIjoiMzdlMmMzMjAtYWNiNi00NjRjLTg3YjctODNhMDMwZTZmMWExIiwidCI6IjAwNzAxZDliLTkwYTItNGEyOS1hNGJlLTFmMjQ5YzE5MTczOCIsImMiOjF9), the amount spent total so far is 19, 610, 248.19
+- [But another view total](https://app.fabric.microsoft.com/view?r=eyJrIjoiMzdlMmMzMjAtYWNiNi00NjRjLTg3YjctODNhMDMwZTZmMWExIiwidCI6IjAwNzAxZDliLTkwYTItNGEyOS1hNGJlLTFmMjQ5YzE5MTczOCIsImMiOjF9) adds up to 24, 176, 074.82 spent
+- So it seems like we have around $140 million dispersed and around $20 million spent
+- [West Virginia Watch](https://westvirginiawatch.com/2026/09/15/wv-local-govs-spent-most-opioid-settlement-funds-on-police-jail-bills-ems-in-fiscal-year-2024-2025/)says nearly $10 million was spent this round and $6.9 million [was spent last time](https://westvirginiawatch.com/2026/09/15/wv-local-govs-spent-most-opioid-settlement-funds-on-police-jail-bills-ems-in-fiscal-year-2024-2025/); which in total is in between the two WVFF numbers
+### Numbers to come back to
+- Once we settle on a number for what's been spent, then having a number for local governments will get overall and what has been dispersed so far will be useful for a chart and over all context. But generally, it seems like $73 million was dispersed the first year, 36.75 the next, which comes to about 110 in hands of local governments now. If the base is $1 billion, then a quarter for local governments is $250 million. So we could write a sentence like "About half of all their settlement money is in the hands of local governments, though only a tenth of the total money has been spent. There's a lot time and money left."
+```{r}
+total_spent <- sum(df$amount)
+# So the total of this data matches one view WVFF dashboard 19.6 million, 19,610,248.19
+total_spent_report_2 <- sum(df$amount[df$rptg_pd == 2])
+# This most recent round of spending would be 12.9
+total_spent_report_1 <- sum(df$amount[df$rptg_pd == 1])
+# This first round of spending would be 6.6 
+```
+
+## Outliers
+
+```{r}
+df |>
+    ggplot(aes(x = amount)) +
+    geom_histogram(bins = 40) +
+    scale_x_log10(labels = scales::label_dollar())
+
+## Nothing really sticks out, other than small items that in their descriptions sound larger. But small items could be small expenses, and tail end of the scale doesn't indicate any mistyped huge numbers 
+```
+
+## Duplicate data
+- [Dashboard does not have duplicate data for City of Hinton](https://app.fabric.microsoft.com/view?r=eyJrIjoiMzdlMmMzMjAtYWNiNi00NjRjLTg3YjctODNhMDMwZTZmMWExIiwidCI6IjAwNzAxZDliLTkwYTItNGEyOS1hNGJlLTFmMjQ5YzE5MTczOCIsImMiOjF9)
+
+```{r}
+# Let's start by just filtering to rows that have a duplicate amount, then we'll try duplicate amount, gov and description 
+# These don't look too suspicious, many fall on large, round numbers for grants 
+duplicate_amount_rows <- df |> 
+    group_by(amount) |> 
+    filter(n() > 1) |> 
+    ungroup()
+
+# Now if we say that they have the same amount, and recipient, and distribution purpose and entity, this seems unlikely 
+all_duplicate_rows <- df |> 
+    group_by(amount, recipient, disb_purp, entity_nm, pd_desc) |> 
+    filter(n() > 1) 
+
+# This results in 112 items, for a total of 1.4 million
+duplicate_total <- sum(all_duplicate_rows$amount)
+
+# If we collapse into individual rows, this only effects four local governments to ask, so that won't be hard
+duplicate_singletons <- all_duplicate_rows |> 
+    filter(n() > 1) |> 
+    summarize(n())
+
+# Now let's see how much the duplicate costs
+# If these are all just single expenses, then their total cost is just under $300,000
+# Which means that the they total $1.1 million in overestimate 
+duplicates_total_collapsed <- sum(duplicate_singletons$amount)
+over_estimate <- duplicate_total - duplicates_total_collapsed
+
+
+```
+
+## Missing data, misspellings and other inconsistencies 
+```{r}
+# Looks like every row has a category of 19 categories 
+missing_category <- df |> 
+    filter(is.na(cat_desc) | cat_desc == "")
+categories <- df |> 
+    distinct(cat_desc)
+
+# Seems like only one description is missing, the problem will likely be just vague descriptions 
+missing_desc <- df |> 
+    filter(is.na(disb_purp) | disb_purp == "" | disb_purp == "n/a" | disb_purp == "N/A")
+
+# There are a few 0 dollar spending items, that then describe money spent. Worth reaching out these entities when we reach out to duplicate govs
+missing_amount <- df |> 
+    filter(is.na(amount) | amount == "" | amount == "n/a" | amount == "N/A" | amount == 0)
+
+# 94 unique government names. Put them in alphabetical order and doesn't seem that there are any spelling errors 
+gov_names <- df |> 
+    distinct(entity_nm)
+
+# It looks like only one missing recipient, but trying to combine names would be a whole other problem. Though, could keep it to top 10
+missing_recipient <- df |> 
+    filter(is.na(recipient) | recipient == "" | recipient == "n/a" | recipient == "N/A")
+
+```
