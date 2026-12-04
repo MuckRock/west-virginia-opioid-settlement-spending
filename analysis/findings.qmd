@@ -32,7 +32,7 @@ df <- read_csv(here("data", "processed", "analysis_df.csv"))
 
 ## Finding 1: Local governments have reported spending $18 million of the $240 they are alloted in the settlement agreement  
 ### Sentences
-- "Of the $1.06 million in settlement funds currently awarded to West Virginia in the landmark agreement, 24.5% of funds will go directly to local governments, while 72.5% of the funds are in the hands of WVFF to allocate and 3% will go to the Attorney General. This means that WVFF will decide how to allocate $760 million while local governments will direct $250 million of the initial settlement funds. "
+- "Of the $1.06 billion in settlement funds currently awarded to West Virginia in the landmark agreement, 24.5% of funds will go directly to local governments, while 72.5% of the funds are in the hands of WVFF to allocate and 3% will go to the Attorney General. This means that WVFF will decide how to allocate $760 million while local governments will direct $250 million of the initial settlement funds. "
 - "Local governments only decide how to allocate one in every four dollars from the settlement, but the funds give elected officials the opportunity to decide how to spend millions of dollars — with little guidance or oversight. So far, the local government reporting reveals that officials are using that opportunity to spend big on paying off jail debts, and buying equipment for sheriff’s offices and police departments."
 
 ### Notes
