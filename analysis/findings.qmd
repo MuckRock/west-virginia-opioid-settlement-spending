@@ -30,7 +30,7 @@ df <- read_csv(here("data", "processed", "analysis_df.csv"))
 
 ```
 
-## Finding 1: Local governments have reported spending $18 million of the $240 they are alloted in the settlement agreement  
+## Finding 1: Local governments have reported spending $18 million of the $250 they are alloted in the settlement agreement  
 ### Sentences
 - "Of the $1.06 billion in settlement funds currently awarded to West Virginia in the landmark agreement, 24.5% of funds will go directly to local governments, while 72.5% of the funds are in the hands of WVFF to allocate and 3% will go to the Attorney General. This means that WVFF will decide how to allocate $760 million while local governments will direct $250 million of the initial settlement funds. "
 - "Local governments only decide how to allocate one in every four dollars from the settlement, but the funds give elected officials the opportunity to decide how to spend millions of dollars — with little guidance or oversight. So far, the local government reporting reveals that officials are using that opportunity to spend big on paying off jail debts, and buying equipment for sheriff’s offices and police departments."
@@ -457,3 +457,30 @@ datatable(co_response, filter = 'top', class = 'cell-border stripe order-column'
 ## Note from Ashton
 Name Charles Town in the story  
 :::
+
+
+### Individual vehicle expenditures
+```{r}
+vehicle_spending <- df |> 
+    filter(manual_so_pd_category == "Vehicle") |> 
+    select(entity_nm, amount, recipient, disb_purp, disb_outcomes, cat_desc, manual_gen_category, manual_so_pd_category)
+
+```
+
+```{r}
+#| output: true
+datatable(vehicle_spending, filter = 'top', class = 'cell-border stripe order-column', extensions = 'Buttons',
+          rownames = FALSE, 
+
+                            options = list(
+                                paging = TRUE,
+                                searching = TRUE,
+                                fixedColumns = TRUE,
+                                autoWidth = TRUE,
+                                ordering = TRUE,
+                                dom = 'tB',
+                                buttons = c('copy', 'csv', 'excel')
+                            ))
+
+
+```
