@@ -199,6 +199,9 @@ treatment_prevention_recovery_total <- df |>
   summarize(total = round(sum(amount),2)) |>
   pull(total)
 
+percent_treatment_recovery_prevention <- treatment_prevention_recovery_total/total_spent
+
+percent_not_treatment_recovery_prevention <- (total_spent - treatment_prevention_recovery_total)/total_spent
 
 ```
 
@@ -214,6 +217,9 @@ cat(glue::glue("The amount spent on jails and police departments and sheriff off
 cat(glue::glue("Local governments spent {round(ratio, 1)} times as much on jail bills and police and sheriff departments combined as on treatment, recovery and prevention."), "\n\n")
 
 cat(glue::glue("The total spent on treatment, recovery and prevention combined is {scales::dollar(treatment_prevention_recovery_total)}, while the total spent on police and sheriff departments alone (not including jail bills) is {scales::dollar(so_pd_total)}."), "\n\n")
+
+cat(glue::glue("Thus, the percentage spent on treatment, recovery and prevention combined is {scales::percent(percent_treatment_recovery_prevention)}, while the percent on everything else is {scales::percent(percent_not_treatment_recovery_prevention)}."), "\n\n")
+
 ```
 
 
